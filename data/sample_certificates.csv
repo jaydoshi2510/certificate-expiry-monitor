@@ -1,0 +1,7 @@
+hostname,service,issuer,expires_on,owner,auto_renew
+portal.example.com,web,Example CA,2027-03-15,it-support,yes
+vpn.example.com,vpn,Example CA,2026-12-29,network-team,no
+mail.example.com,smtp,Example CA,2027-01-18,,yes
+old-app.example.com,web,Example CA,2026-12-20,it-support,no
+api.example.com,api,Example CA,2027-06-01,platform,yes
+legacy.example.com,web,Example CA,,it-support,no
