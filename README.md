@@ -30,6 +30,11 @@ or wired into a script through its exit code.
 - No owner listed, so nobody is clearly responsible for renewal
   (warning)
 - The same hostname and service listed more than once (warning)
+- A by owner summary at the end of the report, critical counts
+  first, so renewal work can be routed to the right team.
+  Certificates with no owner are grouped as (unassigned) instead of
+  being dropped. The same grouping is in the JSON output as
+  `by_owner`, and every finding carries its owner.
 
 ## Tech
 
@@ -62,6 +67,11 @@ Findings    : 5 (3 critical)
 [CRITICAL] legacy.example.com (web): missing or invalid expires_on date, expiry cannot be tracked
 [WARNING] mail.example.com (smtp): expires in 24 day(s) on 2027-01-18
 [WARNING] mail.example.com (smtp): no owner listed, nobody is clearly responsible for renewal
+
+By owner (route the renewal work):
+  it-support: 2 critical, 0 warning
+  network-team: 1 critical, 0 warning
+  (unassigned): 0 critical, 2 warning
 ```
 
 More options:
@@ -80,13 +90,14 @@ a scheduled script can alert only when something is actually wrong.
 
 ## Tests
 
-18 unit tests covering each check, the exact warning and critical
-boundaries, duplicate rows, stuck auto-renew, sorting, and the CLI
+22 unit tests covering each check, the exact warning and critical
+boundaries, duplicate rows, stuck auto-renew, sorting, the by owner
+summary, and the CLI
 exit codes:
 
 ```bash
 python3 -m unittest discover -s tests -v
-# Ran 18 tests in 0.217s
+# Ran 22 tests
 # OK
 ```
 
