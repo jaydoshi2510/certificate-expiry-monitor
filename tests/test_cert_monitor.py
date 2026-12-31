@@ -6,7 +6,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cert_monitor import check_rows, parse_date
+from cert_monitor import check_rows, owner_summary, parse_date
 
 AS_OF = date(2026, 12, 25)
 
@@ -80,6 +80,30 @@ class CheckTests(unittest.TestCase):
         self.assertEqual([f.hostname for f in findings],
                          ["gone.example.com", "soon.example.com", "warn.example.com"])
 
+    def test_finding_carries_owner(self):
+        findings, _ = check_rows([row(expires="2026-12-20", owner="network-team")], AS_OF)
+        self.assertEqual(findings[0].owner, "network-team")
+
+    def test_missing_owner_groups_as_unassigned(self):
+        findings, _ = check_rows([row(expires="2026-12-20", owner="")], AS_OF)
+        self.assertTrue(all(f.owner == "(unassigned)" for f in findings))
+
+    def test_owner_summary_groups_and_sorts_by_critical(self):
+        rows = [row("a.example.com", "2027-01-20", owner="platform"),
+                row("b.example.com", "2026-12-20", owner="network-team"),
+                row("c.example.com", "2026-12-28", owner="network-team")]
+        findings, _ = check_rows(rows, AS_OF)
+        summary = owner_summary(findings)
+        self.assertEqual(summary[0]["owner"], "network-team")
+        self.assertEqual(summary[0]["critical"], 2)
+        self.assertEqual(summary[0]["total"], 2)
+        self.assertEqual(summary[1], {"owner": "platform", "critical": 0,
+                                      "warning": 1, "total": 1})
+
+    def test_owner_summary_empty_when_clean(self):
+        findings, _ = check_rows([row()], AS_OF)
+        self.assertEqual(owner_summary(findings), [])
+
     def test_parse_date(self):
         self.assertEqual(parse_date("2027-01-01"), date(2027, 1, 1))
         self.assertIsNone(parse_date(""))
@@ -98,6 +122,7 @@ class CliTests(unittest.TestCase):
                               "--as-of", "2026-12-25")
         self.assertEqual(result.returncode, 1)
         self.assertIn("Certificates: 6", result.stdout)
+        self.assertIn("By owner (route the renewal work):", result.stdout)
 
     def test_json_output(self):
         root = Path(__file__).resolve().parents[1]
@@ -106,6 +131,9 @@ class CliTests(unittest.TestCase):
         data = json.loads(result.stdout)
         self.assertEqual(data["certificates"], 6)
         self.assertGreater(data["critical"], 0)
+        self.assertIn("by_owner", data)
+        owners = {entry["owner"] for entry in data["by_owner"]}
+        self.assertIn("(unassigned)", owners)
 
     def test_missing_file_exit_2(self):
         self.assertEqual(self.run_cli("nope.csv").returncode, 2)
